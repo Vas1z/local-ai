@@ -1,0 +1,22 @@
+Add-Type -AssemblyName System.Drawing
+$bmp=[Drawing.Bitmap]::new(64,64)
+$g=[Drawing.Graphics]::FromImage($bmp)
+$g.SmoothingMode="AntiAlias"
+$b=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(100,91,218))
+$g.FillEllipse($b,1,1,62,62)
+$pen=[Drawing.Pen]::new([Drawing.Color]::White,5)
+$pen.LineJoin="Round"
+$pen.StartCap="Round"
+$pen.EndCap="Round"
+$g.DrawLines($pen,[Drawing.Point[]]@([Drawing.Point]::new(13,36),[Drawing.Point]::new(22,24),[Drawing.Point]::new(32,47),[Drawing.Point]::new(42,17),[Drawing.Point]::new(51,32)))
+$ms=[IO.MemoryStream]::new()
+$bmp.Save($ms,[Drawing.Imaging.ImageFormat]::Png)
+$stream=[IO.File]::Create("$PSScriptRoot/src/app.ico")
+$writer=[IO.BinaryWriter]::new($stream)
+$writer.Write([byte[]]@(0,0,1,0,1,0,64,64,0,0,1,0,32,0))
+$writer.Write([int]$ms.Length)
+$writer.Write([int]22)
+$writer.Write($ms.ToArray())
+$writer.Dispose()
+$bmp.Dispose()
+$g.Dispose()

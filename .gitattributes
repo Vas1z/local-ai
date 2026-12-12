@@ -1,0 +1,12 @@
+* text=auto
+*.cmd text eol=crlf
+*.ico binary
+*.dll binary
+*.exe binary
+LocalAI/config.json -text
+LocalAI/README.md -text
+LocalAI/LICENSES/** -text
+LocalAI/ollama/** -text
+LocalAI/models/** -text
+LocalAI/LocalAI.exe filter=lfs diff=lfs merge=lfs -text
+model-parts/*.gguf.* filter=lfs diff=lfs merge=lfs -text

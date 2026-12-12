@@ -1,0 +1,22 @@
+# Local build artifacts
+/build/
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.log
+*.part
+*.tmp
+*.new
+*.pfx
+*.pem
+.env
+.ollama/
+id_ed25519*
+
+# Local session data and generated Ollama metadata
+/LocalAI/data/
+/LocalAI/logs/
+/LocalAI/models/metadata/
+/LocalAI/models/blobs/sha256-163553aea1b1de62de7c5eb2ef5afb756b4b3133308d9ae7e42e951d8d696ef5

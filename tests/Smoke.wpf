@@ -1,0 +1,72 @@
+using System.Windows.Media.Imaging;
+using System.Windows.Input;
+namespace LocalAI;
+public partial class MainWindow{
+    void LogResult(string value)=>File.AppendAllText("smoke.log",value+"\n");
+    void Assert(bool test,string value){
+        if(!test)throw new Exception(value);
+        LogResult("OK "+value);
+    }
+    void Snapshot(string file){
+        UpdateLayout();
+        var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
+        bitmap.Render(this);
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var output=File.Create(file+".png");encoder.Save(output);
+    }
+    partial void CheckWindow()=>_=RunChecks();
+    async Task RunChecks(){
+        try{
+            LogResult(Environment.UserName+" "+Directory.GetCurrentDirectory()+" "+engine.Address);
+            await Task.Delay(1500);
+            Assert(engine.Alive && models.Contains("qwen3:4b"),"READY "+Stats.Text);
+            Input.Text="Строка";Input.CaretIndex=Input.Text.Length;NewLine();
+            Assert(Input.Text.EndsWith(Environment.NewLine),"Shift+Enter handler");
+            Input.Clear();
+            Snapshot("empty");
+            var first=chat.Id;
+            Create();Assert(chat.Id!=first && Chats.Items.Count>=2,"new chat");
+            var temp=Directory.CreateDirectory("sample").FullName;
+            Choose(temp);
+            Assert(Chat.Read(chat.Id).Root==temp,"folder");
+            Choose(null);
+            File.WriteAllText("sample/тест.txt","Талисман школы — снежный барс.");
+            await AddFiles([Path.GetFullPath("sample/тест.txt")]);
+            Assert(pending.Count==1 && Files.Children.Count==1,"attachment");
+            Close();await Task.Delay(500);Assert(!IsVisible && tray.Visible && engine.Alive,"tray");
+            Restore();await Task.Delay(400);Assert(IsVisible,"restore");
+            if(File.Exists("short.test"))return;
+            Input.Text="Какой талисман у школы? Ответь одним предложением.";
+            Assert(Send.IsEnabled,"send available");
+            var key=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(this),0,Key.Enter){RoutedEvent=Keyboard.PreviewKeyDownEvent};
+            Input.RaiseEvent(key);
+            Assert(key.Handled && generating!=null,"Enter");
+            double peak=0;int updates=0;
+            while(generating!=null){
+                peak=Math.Max(peak,engine.Measure().ram);
+                if(stream?.Text.Length>0)updates++;
+                await Task.Delay(130);
+            }
+            await Task.Delay(500);
+            LogResult("peak MiB "+peak+" "+Stats.Text+" updates "+updates+" "+chat.Items.Last().Text+" "+chat.Items.Last().Note);
+            Assert(current.Fragments>1 && chat.Items.Last().Text.Contains("барс",StringComparison.OrdinalIgnoreCase),"generation");
+            Snapshot("answer");
+            var id=chat.Id;
+            SelectChat(Chat.Read(first)); SelectChat(Chat.Read(id));
+            Assert(chat.Items.Count==2,"history");
+            settings.theme="light";Program.Theme(settings);settings.Save();
+            chat.Items.Add(new Entry{Role="assistant",Text="## Форматирование\n**Пример** и "+new string((char)96,3)+"\n\n"+new string((char)96,3)+"cs\nvar count = 42;\n"+new string((char)96,3)});
+            Render();await Task.Delay(500);Snapshot("light");
+            chat.Items.RemoveAt(chat.Items.Count-1);
+            settings.think=true;
+            Input.Text="Объясни подробно, как устроена Солнечная система.";
+            var t=Submit(false);
+            for(int i=0;i<200 && !t.IsCompleted && status!="Рассуждение";i++)await Task.Delay(100);
+            LogResult("think "+status);
+            generating?.Cancel();await t;Assert(chat.Items.Last().Note.Contains("Остановлено"),"stop");
+        }catch(Exception e){LogResult("FAIL "+e);}
+        finally{
+            LogResult("exit pids "+string.Join(",",engine.Pids()));Exit();
+        }
+    }
+}
