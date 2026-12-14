@@ -32,7 +32,7 @@ public class Options {
 public class Settings {
     public string language {get;set;}="ru";
     public string theme {get;set;}="dark";
-    public string default_model {get;set;}="qwen3:4b";
+    public string default_model {get;set;}="qwen3:1.7b";
     public bool minimize_to_tray {get;set;}=true;
     public bool tray_notifications {get;set;}
     public string system_prompt {get;set;}="";

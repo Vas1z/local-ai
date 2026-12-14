@@ -135,6 +135,7 @@ public partial class MainWindow:Window {
         if(generating!=null)return;
         status="Запуск";models=[];Controls();Retry.IsEnabled=false;
         try{
+            await PortableModel.Prepare(new Progress<int>(p=>status=$"Подготовка Qwen3 1.7B · {p}%"),life.Token);
             models=await engine.Start(life.Token);
             if(models.Length==0) throw new IOException("Хранилище models пусто. Проверьте комплектность сборки.");
             if(!models.Contains(settings.default_model)){

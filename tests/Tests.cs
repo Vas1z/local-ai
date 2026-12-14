@@ -17,6 +17,15 @@ if(!args.Contains("live")){
     Directory.SetCurrentDirectory(dir);
     Directory.CreateDirectory("data/chats");Directory.CreateDirectory("data/settings");
     var s=Settings.Load(out var warning);Check(warning==null && s.theme=="dark","config");
+    Check(s.default_model=="qwen3:1.7b","default Qwen3 1.7B");
+    File.WriteAllBytes("a.001",[1,2]);File.WriteAllBytes("a.002",[3,4]);
+    var expected=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[]{1,2,3,4}));
+    await PortableModel.Join(["a.001","a.002"],"merged.bin",4,expected,null,default);
+    Check(File.ReadAllBytes("merged.bin").SequenceEqual(new byte[]{1,2,3,4}),"part order and integrity");
+    bool invalid=false;
+    try{await PortableModel.Join(["a.002","a.001"],"invalid.bin",4,expected,null,default);}
+    catch(InvalidDataException){invalid=true;}
+    Check(invalid && !File.Exists("invalid.bin") && !Directory.EnumerateFiles(".","invalid.bin.*.tmp").Any(),"reject bad SHA256");
     s.theme="light";s.model_options.top_k=31;s.Save();
     Check(Settings.Load(out warning).model_options.top_k==31,"save settings");
     File.WriteAllText("config.json",File.ReadAllText("config.json").Replace("light","dark"));
@@ -89,9 +98,10 @@ if(!args.Contains("live")){
 Directory.SetCurrentDirectory(args.First(x=>x!="live"));
 using var engine=new Engine();
 var cts=new CancellationTokenSource(TimeSpan.FromMinutes(8));
+await PortableModel.Prepare(null,cts.Token);
 var names=await engine.Start(cts.Token);
-Check(names.Contains("qwen3:4b"),"model "+engine.Address+" "+string.Join(",",names));
-var features=await engine.Features("qwen3:4b",cts.Token);
+Check(names.SequenceEqual(["qwen3:1.7b"]),"model "+engine.Address+" "+string.Join(",",names));
+var features=await engine.Features("qwen3:1.7b",cts.Token);
 Console.WriteLine("tools think ctx "+features);
 var cfg=Settings.Defaults();cfg.model_options.num_predict=256;cfg.model_options.seed=7;
 var sample=engine.Measure();Console.WriteLine("idle "+sample+" pids "+string.Join(',',engine.Pids()));

@@ -4,7 +4,7 @@
   <UseWPF>true</UseWPF><SelfContained>true</SelfContained><RuntimeIdentifier>win-x64</RuntimeIdentifier><NuGetAudit>false</NuGetAudit>
  </PropertyGroup>
  <ItemGroup>
-  <Compile Include="../src/Storage.cs;../src/Workspace.cs;../src/Documents.cs;../src/Engine.cs;../src/Conversation.cs"/>
+  <Compile Include="../src/Storage.cs;../src/Workspace.cs;../src/Documents.cs;../src/Engine.cs;../src/Conversation.cs;../src/PortableModel.cs"/>
   <EmbeddedResource Include="../src/config.json" LogicalName="LocalAI.config.json"/>
   <PackageReference Include="PdfPig" Version="0.1.13"/>
  </ItemGroup>

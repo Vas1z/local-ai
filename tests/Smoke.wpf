@@ -19,7 +19,7 @@ public partial class MainWindow{
         try{
             LogResult(Environment.UserName+" "+Directory.GetCurrentDirectory()+" "+engine.Address);
             await Task.Delay(1500);
-            Assert(engine.Alive && models.Contains("qwen3:4b"),"READY "+Stats.Text);
+            Assert(engine.Alive && models.SequenceEqual(["qwen3:1.7b"]),"READY "+Stats.Text);
             Input.Text="Строка";Input.CaretIndex=Input.Text.Length;NewLine();
             Assert(Input.Text.EndsWith(Environment.NewLine),"Shift+Enter handler");
             Input.Clear();

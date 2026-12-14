@@ -1,4 +1,4 @@
-param([ValidateSet("model","ollama","sdk")]$Part)
+param([ValidateSet("model","ollama","sdk")]$Part, [string]$ModelRoot="LocalAI")
 $ErrorActionPreference="Stop"
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force build | Out-Null
@@ -12,16 +12,19 @@ function Get-Component($url,$path,$sha){
 }
 if ($Part -eq "model"){
  $api="https://registry.ollama.ai/v2/library/qwen3"
- Get-Component "$api/manifests/4b-q4_K_M" "build/model-4b-q4_K_M.json"
- $m=Get-Content build/model-4b-q4_K_M.json -Raw | ConvertFrom-Json
- $dest="LocalAI/models/manifests/registry.ollama.ai/library/qwen3"
- New-Item -ItemType Directory -Force $dest,LocalAI/models/blobs,LocalAI/LICENSES | Out-Null
+ Get-Component "$api/manifests/1.7b" "build/model-1.7b.json"
+ $m=Get-Content build/model-1.7b.json -Raw | ConvertFrom-Json
+ if($m.layers[0].digest -ne 'sha256:3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6'){throw 'Манифест 1.7B изменился. Проверьте версию модели.'}
+ $dest="$ModelRoot/models/manifests/registry.ollama.ai/library/qwen3"
+ New-Item -ItemType Directory -Force $dest,"$ModelRoot/models/blobs","$ModelRoot/LICENSES" | Out-Null
  foreach($blob in ($m.layers+@($m.config))){
-  $path="LocalAI/models/blobs/"+$blob.digest.Replace(':','-')
+  if($blob.digest -notmatch '^sha256:[0-9a-f]{64}$'){throw 'Неверный формат хеша'}
+  $path="$ModelRoot/models/blobs/"+$blob.digest.Replace(':','-')
   Get-Component "$api/blobs/$($blob.digest)" $path $blob.digest.Substring(7)
-  if($blob.mediaType -like '*.license'){Copy-Item $path LocalAI/LICENSES/Qwen3.txt}
+  if((Get-Item $path).Length -ne $blob.size){throw 'Неверный размер слоя'}
+  if($blob.mediaType -like '*.license'){Copy-Item $path "$ModelRoot/LICENSES/Qwen3.txt"}
  }
- Copy-Item build/model-4b-q4_K_M.json "$dest/4b"
+ Copy-Item build/model-1.7b.json "$dest/1.7b"
 }
 if ($Part -eq "ollama"){
  $ver='v0.40.22'

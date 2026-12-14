@@ -7,6 +7,7 @@
   <UseWindowsForms>true</UseWindowsForms>
   <SelfContained>true</SelfContained>
   <PublishSingleFile>true</PublishSingleFile>
+  <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
   <DebugType>none</DebugType>
   <NuGetAudit>false</NuGetAudit>

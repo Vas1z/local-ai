@@ -1,7 +1,7 @@
 {
   "language": "ru",
   "theme": "dark",
-  "default_model": "qwen3:4b",
+  "default_model": "qwen3:1.7b",
   "minimize_to_tray": true,
   "tray_notifications": false,
   "think": false,
