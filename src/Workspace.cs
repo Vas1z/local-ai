@@ -40,6 +40,10 @@ public sealed class Guard:IDisposable {
         if(!GetFileInformationByHandle(h,out var i) || (i.attr&0x400)!=0 || (!directory && i.links!=1) || ((i.attr&16)!=0)!=directory)
             throw new IOException("Запрещены ссылки, точки подключения и неверный тип объекта.");
     }
+    public static void ValidateRelative(string relative){
+        if(string.IsNullOrWhiteSpace(relative) || relative.Length>1024 || Path.IsPathRooted(relative))throw new IOException("Нужен относительный путь.");
+        foreach(var part in relative.Replace('/','\\').Split('\\'))Check(part);
+    }
     public string Resolve(string relative,bool directory=false,bool fresh=false){
         if(directory && !fresh && relative==".") return root;
         if(string.IsNullOrWhiteSpace(relative) || relative.Length>1024 || Path.IsPathRooted(relative)) throw new IOException("Нужен относительный путь.");

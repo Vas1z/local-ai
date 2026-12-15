@@ -1,6 +1,6 @@
 namespace LocalAI;
 
-public class Conversation(Engine engine) {
+public partial class Conversation(Engine engine) {
     public long Tokens,EvalNs;
     public double Rate=>EvalNs>0?Tokens*1e9/EvalNs:0;
     public int Fragments;
@@ -19,6 +19,7 @@ public class Conversation(Engine engine) {
     public async Task Generate(Settings s,Chat chat,Entry answer,Action<string> state,Func<Proposal,Task<bool>> approve,CancellationToken cancel){
         Time.Start();
         try{
+            if(chat.Root!=null && await ProjectTurn(s,chat,answer,state,approve,cancel))return;
             var o=s.model_options;
             string model=s.default_model;
             var cap=await engine.Features(model,cancel);

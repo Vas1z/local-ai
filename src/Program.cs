@@ -30,6 +30,7 @@ public static class Program {
         var colors=(s.theme=="light"?"FFFFFF F4F5FA F9FAFC E8EBF3 DCE0EB 202432 596477 5651CC E3E3FD EEF0F6":
            "181A20 121419 21242C 2C303B 343945 F1F2F7 A5AEC1 655DD9 323452 101217").Split();
         for(int i=0;i<names.Length;i++) Application.Current.Resources[names[i]]=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+colors[i]));
+        CodeHighlight.ApplyTheme(s.theme=="light");
     }
 }
 public partial class MainWindow:Window {
@@ -48,7 +49,10 @@ public partial class MainWindow:Window {
     string[] models=[];
     bool switching,quitting,loading;
     int shown=24;
-    TextBlock stream,note;
+    RichTextBox stream;
+    TextBlock note;
+    string renderedStream;
+    DateTime nextStreamRender;
     DateTime nextSample;
     string resources="";
     public MainWindow(Settings config,string warning){
@@ -82,9 +86,12 @@ public partial class MainWindow:Window {
         };
         Preferences.Click+=(_,_)=>Configure();
         Retry.Click+=async(_,_)=>await Connect();
-        Folder.Click+=(_,_)=>{
-            var dlg=new OpenFolderDialog{Title="Рабочая папка этого чата"};
-            if(dlg.ShowDialog(this)==true) Choose(dlg.FolderName);
+        Folder.Click+=(_,_)=>PickFolder();
+        PickWorkspace.Click+=(_,_)=>PickFolder();
+        SaveCode.Click+=(_,_)=>{
+            if(!ProjectFiles.Command(Input.Text.Trim())) Input.Text="/file "+Input.Text;
+            Input.CaretIndex=Input.Text.Length;
+            Input.Focus();
         };
         RemoveFolder.Click+=(_,_)=>Choose(null);
         Attach.Click+=async(_,_)=>{
@@ -154,7 +161,12 @@ public partial class MainWindow:Window {
         }else if(active==null)return;
         if(active!=null && stream!=null){
             bool follow=Timeline.ScrollableHeight-Timeline.VerticalOffset<55;
-            if(stream.Text!=active.Text){stream.Text=active.Text;if(follow)Timeline.ScrollToEnd();}
+            if(renderedStream!=active.Text && DateTime.UtcNow>=nextStreamRender){
+                renderedStream=active.Text;
+                nextStreamRender=DateTime.UtcNow.AddMilliseconds(250);
+                FillDocument(stream.Document,active);
+                if(follow)Timeline.ScrollToEnd();
+            }
             note.Text=active.Note;
         }
         var speed=current?.Rate>0?$"{current.Rate:F1} ток/с   {current.Tokens} ток.":"— ток/с   — ток.";
@@ -163,6 +175,8 @@ public partial class MainWindow:Window {
     }
     void Controls(){
         bool idle=generating==null && !loading;
+        SaveCode.IsEnabled=idle;
+        PickWorkspace.IsEnabled=idle;
         Chats.IsEnabled=Folder.IsEnabled=RemoveFolder.IsEnabled=NewChat.IsEnabled=Attach.IsEnabled=Models.IsEnabled=Preferences.IsEnabled=idle;
         Send.IsEnabled=idle && models.Length>0 && (!string.IsNullOrWhiteSpace(Input.Text)||pending.Count>0);
         Send.Visibility=generating==null?Visibility.Visible:Visibility.Collapsed;
@@ -183,12 +197,22 @@ public partial class MainWindow:Window {
         File.WriteAllText("data/settings/recent",chat.Id);
         pending.Clear();Input.Clear();ShowFiles();ShowFolder();RefreshList();Render();Controls();Input.Focus();
     }
+    bool PickFolder(){
+        var dlg=new OpenFolderDialog{Title="Рабочая папка этого чата"};
+        if(chat.Root!=null && Directory.Exists(chat.Root))dlg.InitialDirectory=chat.Root;
+        if(dlg.ShowDialog(this)!=true)return false;
+        Choose(dlg.FolderName);
+        return chat.Root!=null;
+    }
     void Choose(string path){
         try{chat.SetFolder(path);chat.Save();ShowFolder();}
         catch(Exception e){Warn(Store.Error(e));}
     }
     void ShowFolder(){
-        FolderName.Text=chat.Root==null?"Выбрать папку":new DirectoryInfo(chat.Root).Name;
+        FolderName.Text=chat.Root??"Выберите папку для файлов проекта";
+        FolderName.ToolTip=chat.Root;
+        Folder.Content=chat.Root==null?"Выбрать папку":"Сменить";
+        PickWorkspace.ToolTip=chat.Root??"Выбрать рабочую папку для файлов ИИ";
         Folder.ToolTip=chat.Root??"Рабочая папка для этого чата";
         RemoveFolder.Visibility=chat.Root==null?Visibility.Collapsed:Visibility.Visible;
     }
@@ -220,6 +244,8 @@ public partial class MainWindow:Window {
     }
     async Task Submit(bool repeat){
         if(generating!=null||loading||models.Length==0)return;
+        var request=repeat?chat.Items.LastOrDefault(x=>x.Role=="user")?.Text:Input.Text.Trim();
+        if(chat.Root==null && ProjectFiles.Command(request) && !PickFolder())return;
         if(repeat){
             if(chat.Items.LastOrDefault()?.Role!="assistant")return;
             chat.Items.RemoveAt(chat.Items.Count-1);

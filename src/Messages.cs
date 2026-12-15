@@ -31,12 +31,19 @@ public partial class MainWindow {
             var para=new Paragraph{Margin=new Thickness(level*10,3,0,6)};
             if(block is Md.CodeBlock code){
                 string raw=code.Lines.ToString();
-                var row=new DockPanel{Background=B("Code"),LastChildFill=false};
+                var header=(code as Md.FencedCodeBlock)?.Info;
+                var language=CodeHighlight.Language(header);
+                var section=new Section{Background=B("Code"),BorderBrush=B("Line"),BorderThickness=new Thickness(1),
+                    Margin=new Thickness(level*10,8,0,9),Padding=new Thickness(0)};
+                var row=new DockPanel{LastChildFill=true};
                 var button=Btn("Копировать код",()=>Copy(raw));DockPanel.SetDock(button,Dock.Right);row.Children.Add(button);
-                var lang=Label((code as Md.FencedCodeBlock)?.Info??"Код",12,"Muted");lang.Margin=new Thickness(10,8,2,4);row.Children.Add(lang);
-                doc.Blocks.Add(new BlockUIContainer(row){Margin=new Thickness(0,6,0,0)});
-                para.Background=B("Code");para.Padding=new Thickness(12);para.FontFamily=new FontFamily("Consolas");para.FontSize=14;
-                para.Inlines.Add(new Run(raw));
+                var lang=Label(CodeHighlight.Title(language),12,"Muted");lang.Margin=new Thickness(10,8,2,4);row.Children.Add(lang);
+                var bar=new Border{Child=row,Background=B("Control"),BorderBrush=B("Line"),BorderThickness=new Thickness(0,0,0,1),Padding=new Thickness(4)};
+                section.Blocks.Add(new BlockUIContainer(bar){Margin=new Thickness(0)});
+                para.Margin=new Thickness(0);para.Padding=new Thickness(12);para.FontFamily=new FontFamily("Consolas");para.FontSize=14;
+                CodeHighlight.AddRuns(para.Inlines,raw,language);
+                section.Blocks.Add(para);
+                doc.Blocks.Add(section);lead="";continue;
             }else if(block is Md.LeafBlock leaf){
                 if(lead!="")para.Inlines.Add(new Run(lead));
                 if(leaf.Inline!=null)Inline(para.Inlines,leaf.Inline);
@@ -50,18 +57,22 @@ public partial class MainWindow {
             doc.Blocks.Add(para);lead="";
         }
     }
-    FrameworkElement Body(Entry entry){
-        var doc=new FlowDocument{PagePadding=new Thickness(0),FontFamily=new FontFamily("Segoe UI"),FontSize=15,
-            Foreground=B("Ink"),TextAlignment=TextAlignment.Left};
+    void FillDocument(FlowDocument doc,Entry entry){
+        doc.Blocks.Clear();
         if(entry.Role=="user")doc.Blocks.Add(new Paragraph(new Run(entry.Text)){Margin=new Thickness(0)});
         else try{Blocks(doc,Markdown.Parse(entry.Text));}catch{doc.Blocks.Clear();doc.Blocks.Add(new Paragraph(new Run(entry.Text)));}
+    }
+    RichTextBox Body(Entry entry){
+        var doc=new FlowDocument{PagePadding=new Thickness(0),FontFamily=new FontFamily("Segoe UI"),FontSize=15,
+            Foreground=B("Ink"),TextAlignment=TextAlignment.Left};
+        FillDocument(doc,entry);
         var box=new RichTextBox(doc){IsDocumentEnabled=true,IsReadOnly=true,BorderThickness=new Thickness(0),Padding=new Thickness(0),
             Background=Brushes.Transparent,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,IsUndoEnabled=false};
         box.PreviewMouseWheel+=(_,e)=>{Timeline.ScrollToVerticalOffset(Timeline.VerticalOffset-e.Delta);e.Handled=true;};
         return box;
     }
     void Render(bool end=true){
-        stream=note=null;
+        stream=null;note=null;
         ThreadPanel.Children.Clear();Empty.Visibility=chat.Items.Count==0?Visibility.Visible:Visibility.Collapsed;
         if(chat.Items.Count>shown){
             ThreadPanel.Children.Add(Btn("Показать предыдущие сообщения",()=>{
@@ -84,7 +95,8 @@ public partial class MainWindow {
             row.Children.Add(who);panel.Children.Add(row);
             if(m.Files.Count>0)panel.Children.Add(Label(string.Join("   ·   ",m.Files.Select(f=>f.Name)),13,"Muted"));
             if(m==active){
-                stream=Label(m.Text,15);panel.Children.Add(stream);note=Label(m.Note,12,"Muted");panel.Children.Add(note);
+                stream=Body(m);renderedStream=m.Text;nextStreamRender=DateTime.MinValue;
+                panel.Children.Add(stream);note=Label(m.Note,12,"Muted");panel.Children.Add(note);
             }else{
                 if(m.Text.Length>0)panel.Children.Add(Body(m));
                 if(!string.IsNullOrEmpty(m.Note))panel.Children.Add(Label(m.Note,12,"Muted"));

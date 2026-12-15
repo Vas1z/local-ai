@@ -38,6 +38,16 @@ if(!args.Contains("live")){
     chat.Items.Clear();chat.Title="Чат 2";chat.Save();Check(Chat.Read(chat.Id).Items.Count==0,"clear");
     File.Delete(chat.PathName);Check(Store.List().Count==0,"delete chat");
     var ws=new Workspace(root);
+    var code="index.html\n```html\n<link href=\"css/style.css\" rel=\"stylesheet\">\n<button>OK</button>\n```\n```css\nbutton { background: blue; }\n```";
+    var project=new Chat(); project.SetFolder(root);
+    var report=new Entry();
+    await ProjectFiles.Save(project,report,code,p=>Task.FromResult(true),default);
+    Check(File.ReadAllText(root+"/css/style.css")=="button { background: blue; }\n" && project.ProjectPaths.Count==2,"/file HTML and nested CSS");
+    await ProjectFiles.Save(project,report,code.Replace("blue","yellow"),p=>Task.FromResult(false),default);
+    Check(File.ReadAllText(root+"/css/style.css").Contains("blue"),"cancel /file");
+    bool unsafePath=false;
+    try{ProjectFiles.Parse("../bad.py\n```python\nx=1\n```");}catch(IOException){unsafePath=true;}
+    Check(unsafePath && ProjectFiles.Parse("```js\nunfinished").Count==0,"reject unsafe and incomplete blocks");
     Task<string> Run(string op,string path,string content=null,bool yes=true){
         var a=new JsonObject{["path"]=path};
         if(content!=null)a[op=="rename"?"destination":op is "find" or "search"?"query":"content"]=content;
@@ -104,6 +114,28 @@ Check(names.SequenceEqual(["qwen3:1.7b"]),"model "+engine.Address+" "+string.Joi
 var features=await engine.Features("qwen3:1.7b",cts.Token);
 Console.WriteLine("tools think ctx "+features);
 var cfg=Settings.Defaults();cfg.model_options.num_predict=256;cfg.model_options.seed=7;
+if(args.Contains("project")){
+    var project=new Chat();
+    project.SetFolder(root);
+    var html="<link rel=\"stylesheet\" href=\"style.css\">\n<button>OK</button>";
+    project.Items.Add(new Entry{Role="assistant",Text=$"```html\n{html}\n```\n```css\nbody {{ margin: 0; }}\nbutton {{ background-color: blue; color: white; }}\n```"});
+    async Task Turn(string text){
+        project.Items.Add(new Entry{Role="user",Text=text});
+        var a=new Entry{Role="assistant"};project.Items.Add(a);
+        await new Conversation(engine).Generate(cfg,project,a,Console.WriteLine,p=>{
+            Console.WriteLine(p.PathName+" => "+p.After);
+            return Task.FromResult(p.PathName.StartsWith(root+"\\") && p.After!=null);
+        },cts.Token);
+        Console.WriteLine(a.Text+" "+a.Note);
+    }
+    await Turn("/file");
+    await Turn("поменяй цвет кнопки на желтый");
+    var css=File.ReadAllText(root+"/style.css");
+    Check((css.Contains("yellow")||css.Contains("#ffff00",StringComparison.OrdinalIgnoreCase)) && css.Contains("margin: 0") && css.Contains("color: white") && File.ReadAllText(root+"/index.html")==html+"\n","automatic CSS edit");
+    await Turn("/file Напиши hello.py для вывода строки Привет");
+    Check(File.ReadAllText(root+"/hello.py").Contains("print"),"generate and save");
+    return;
+}
 var sample=engine.Measure();Console.WriteLine("idle "+sample+" pids "+string.Join(',',engine.Pids()));
 async Task<string> Generate(string question,bool folder=false,bool stop=false,Attachment file=null){
     var ch=new Chat{Items=[new Entry{Role="user",Text=question,Files=file==null?[]:[file]}]};

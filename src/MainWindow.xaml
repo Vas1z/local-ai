@@ -16,14 +16,23 @@
     <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,14">
      <Button x:Name="Preferences" Content="Настройки" Height="37" Margin="0,4"/>
     </StackPanel>
-    <ListBox x:Name="Chats" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+    <ListBox x:Name="Chats" Background="{DynamicResource Side}" BorderThickness="0" Foreground="{DynamicResource Ink}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+     <ListBox.Template>
+      <ControlTemplate TargetType="ListBox">
+       <Border Background="{TemplateBinding Background}">
+        <ScrollViewer Focusable="False" CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+         <ItemsPresenter/>
+        </ScrollViewer>
+       </Border>
+      </ControlTemplate>
+     </ListBox.Template>
      <ListBox.ItemContainerStyle>
       <Style TargetType="ListBoxItem">
        <Setter Property="Template">
         <Setter.Value><ControlTemplate TargetType="ListBoxItem">
          <Border x:Name="Panel" Background="Transparent" Padding="10,10,4,10" CornerRadius="8" Margin="0,1">
           <DockPanel><Button DockPanel.Dock="Right" Content="···" Click="Manage" Padding="6,0" Background="Transparent" ToolTip="Действия с чатом"/>
-          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Title}"/></DockPanel>
+          <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Title}"/></DockPanel>
          </Border>
          <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Panel" Property="Background" Value="{DynamicResource Card}"/></Trigger>
@@ -37,15 +46,22 @@
    </DockPanel>
   </Border>
   <Grid Grid.Column="1">
-   <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="30"/></Grid.RowDefinitions>
    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,13">
-    <DockPanel>
-     <ComboBox x:Name="Models" Width="184" ToolTip="Локальная модель"/>
-     <Button x:Name="RemoveFolder" DockPanel.Dock="Right" Content="×" Padding="10,0" ToolTip="Отключить папку" Visibility="Collapsed"/>
-     <Button x:Name="Folder" Margin="10,0,4,0" HorizontalAlignment="Left">
-      <TextBlock x:Name="FolderName" Text="Выбрать папку" TextTrimming="CharacterEllipsis"/>
-     </Button>
-    </DockPanel>
+    <StackPanel>
+     <ComboBox x:Name="Models" Width="184" HorizontalAlignment="Left" ToolTip="Локальная модель"/>
+     <Border Margin="0,10,0,0" Padding="12,10" CornerRadius="8" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+        <TextBlock Text="Рабочая папка" FontWeight="SemiBold"/>
+        <TextBlock x:Name="FolderName" Text="Выберите папку для файлов проекта" Margin="0,4,0,0" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+       </StackPanel>
+       <Button x:Name="Folder" Grid.Column="1" Content="Выбрать папку" Background="{DynamicResource Accent}" Foreground="White" VerticalAlignment="Center"/>
+       <Button x:Name="RemoveFolder" Grid.Column="2" Content="×" Margin="6,0,0,0" Padding="10,0" ToolTip="Отключить рабочую папку" VerticalAlignment="Center" Visibility="Collapsed"/>
+      </Grid>
+     </Border>
+    </StackPanel>
    </Border>
    <Border x:Name="Alert" Grid.Row="1" Background="{DynamicResource Selected}" Padding="18,6" Visibility="Collapsed" MaxHeight="76">
     <DockPanel>
@@ -73,6 +89,8 @@
       <TextBlock x:Name="Hint" Text="Напишите сообщение…" IsHitTestVisible="False" Margin="7,5" FontSize="15" Foreground="{DynamicResource Muted}"/>
       <DockPanel Grid.Row="1" Margin="0,7,0,0">
        <Button x:Name="Attach" Content="＋  Файл" ToolTip="Прикрепить файлы"/>
+       <Button x:Name="SaveCode" Content="/file" Margin="6,0,0,0" ToolTip="Сохранить код из ответа или создать файлы по заданию"/>
+       <Button x:Name="PickWorkspace" Content="Папка" Margin="6,0,0,0" ToolTip="Выбрать рабочую папку для файлов ИИ"/>
        <Button x:Name="Send" Content="Отправить" Background="{DynamicResource Accent}" Foreground="White" FontWeight="SemiBold" DockPanel.Dock="Right"/>
        <Button x:Name="Stop" Content="Остановить" Background="#AD394C" Foreground="White" Visibility="Collapsed" DockPanel.Dock="Right"/>
        <TextBlock x:Name="ActionText" Foreground="{DynamicResource Muted}" FontSize="12" Margin="12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>

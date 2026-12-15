@@ -89,11 +89,13 @@ public class Chat {
     public string Id {get;set;}=Guid.NewGuid().ToString("N");
     public string Title {get;set;}="Новый чат";
     public string Folder {get;set;}
+    public List<string> ProjectPaths {get;set;}=new();
     public List<Entry> Items {get;set;}=new();
     [JsonIgnore] public string PathName=>Path.Combine("data/chats",Id+".json");
     [JsonIgnore] public string Root=>Folder==null?null:Path.GetFullPath(Folder,AppContext.BaseDirectory);
     public void SetFolder(string folder){
         if(folder!=null) using(new Guard(folder)){}
+        if(!string.Equals(folder,Root,StringComparison.OrdinalIgnoreCase))ProjectPaths.Clear();
         Folder=folder==null?null:Path.GetRelativePath(AppContext.BaseDirectory,folder);
     }
     public void Save()=>Store.Write(PathName,this);
@@ -102,6 +104,7 @@ public class Chat {
         var c=JsonSerializer.Deserialize<Chat>(File.ReadAllText("data/chats/"+id+".json"));
         if(c?.Id!=id || c.Title==null || c.Items==null || c.Items.Any(m=>m?.Text==null || m.Files==null ||
           m.Files.Any(f=>f?.Text==null || f.Name==null) || m.Role is not ("user" or "assistant"))) throw new InvalidDataException("Повреждён чат.");
+        c.ProjectPaths??=new();
         return c;
     }
 }

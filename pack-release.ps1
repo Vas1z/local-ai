@@ -1,8 +1,11 @@
+param([string]$ArchiveName='LocalAI-Qwen3-1.7B-Windows-x64.zip')
 $ErrorActionPreference='Stop'
 $base=$PSScriptRoot
 Set-Location $base
 $app=Join-Path $base 'LocalAI'
-$out=Join-Path $base 'LocalAI-Qwen3-1.7B-Windows-x64.zip'
+if($ArchiveName -notmatch '^LocalAI-[a-zA-Z0-9._-]+\.zip$'){throw 'Неверное имя ZIP'}
+$out=Join-Path $base $ArchiveName
+if(Test-Path -LiteralPath $out){throw 'Архив с таким именем уже существует'}
 New-Item -ItemType Directory -Force "$base/build" | Out-Null
 $tmp=Join-Path "$base/build" ("portable-"+[Guid]::NewGuid().ToString('N')+'.zip')
 $manifest='models/manifests/registry.ollama.ai/library/qwen3/1.7b'

@@ -1,5 +1,6 @@
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
+using System.Windows.Documents;
 namespace LocalAI;
 public partial class MainWindow{
     void LogResult(string value)=>File.AppendAllText("smoke.log",value+"\n");
@@ -26,9 +27,30 @@ public partial class MainWindow{
             Snapshot("empty");
             var first=chat.Id;
             Create();Assert(chat.Id!=first && Chats.Items.Count>=2,"new chat");
+            var fence=new string((char)96,3);
+            foreach(var (language,source) in new[]{
+                ("html","<button class=\"action\">OK</button>"),
+                ("css","button { padding: 8px; }"),
+                ("python","def order(items):\n    return sorted(items)"),
+                ("php","<?php echo $value;"),
+                ("javascript","const title = 'Hello';")
+            }){
+                var sample=new Entry{Role="assistant",Text=fence+language+"\n"+source};
+                var codeBox=Body(sample);
+                var section=codeBox.Document.Blocks.OfType<Section>().Single();
+                var runs=section.Blocks.OfType<Paragraph>().Single().Inlines.OfType<Run>().ToArray();
+                Assert(section.BorderThickness.Left==1 && section.Background==B("Code") &&
+                    string.Concat(runs.Select(x=>x.Text)).TrimEnd()==source &&
+                    runs.Any(x=>!Equals(x.Foreground,codeBox.Document.Foreground)),"code preview "+language);
+            }
+            Chats.IsEnabled=false;Chats.ApplyTemplate();
+            var surface=(Border)VisualTreeHelper.GetChild(Chats,0);
+            Assert(surface.Background==B("Side"),"chat background during generation");
+            Chats.IsEnabled=true;
             var temp=Directory.CreateDirectory("sample").FullName;
             Choose(temp);
             Assert(Chat.Read(chat.Id).Root==temp,"folder");
+            Assert(FolderName.Text==temp && (string)Folder.Content=="Сменить" && PickWorkspace.IsEnabled,"workspace picker");
             Choose(null);
             File.WriteAllText("sample/тест.txt","Талисман школы — снежный барс.");
             await AddFiles([Path.GetFullPath("sample/тест.txt")]);
@@ -44,7 +66,7 @@ public partial class MainWindow{
             double peak=0;int updates=0;
             while(generating!=null){
                 peak=Math.Max(peak,engine.Measure().ram);
-                if(stream?.Text.Length>0)updates++;
+                if(renderedStream?.Length>0)updates++;
                 await Task.Delay(130);
             }
             await Task.Delay(500);
