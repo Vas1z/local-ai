@@ -1,0 +1,48 @@
+name: Build Local AI with Qwen3.5 4B
+on:
+  push:
+    branches: [release/qwen3.5-4b]
+permissions:
+  contents: write
+jobs:
+  package:
+    if: github.repository == 'Vas1z/local-ai'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /LocalAI/
+            /src/config.json
+            /release-qwen35/
+      - name: Build, verify model layers, and run the Windows application
+        run: ./release-qwen35/Build-Qwen35.ps1
+      - name: Attach the verified package to the separate draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $api='repos/Vas1z/local-ai/releases/482933971'
+          $release=gh api $api | ConvertFrom-Json
+          if($LASTEXITCODE -or !$release.draft -or $release.tag_name -ne 'v1.1.0-qwen3.5-4b'){throw 'Unexpected release'}
+          foreach($file in Get-ChildItem -LiteralPath $env:ASSET_DIR -File){
+            $hash=(Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant()
+            $existing=$release.assets | Where-Object name -eq $file.Name
+            if($existing){
+              if($existing.size -ne $file.Length -or $existing.digest -ne "sha256:$hash"){throw "Asset already exists with different content: $($file.Name)"}
+              continue
+            }
+            $type=if($file.Extension -eq '.json'){'application/json'}else{'application/octet-stream'}
+            $url='https://uploads.github.com/repos/Vas1z/local-ai/releases/482933971/assets?name='+[Uri]::EscapeDataString($file.Name)
+            $response=curl.exe --http1.1 -fsS --connect-timeout 30 --max-time 1200 -X POST -T $file.FullName -H "Authorization: Bearer $env:GH_TOKEN" -H "Content-Type: $type" $url
+            if($LASTEXITCODE){throw "Upload failed: $($file.Name)"}
+            $asset=$response | ConvertFrom-Json
+            if($asset.state -ne 'uploaded' -or $asset.size -ne $file.Length -or $asset.digest -ne "sha256:$hash"){throw "Asset validation failed: $($file.Name)"}
+            "$($asset.name) $($asset.size) $($asset.digest)"
+          }
