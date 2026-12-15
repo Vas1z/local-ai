@@ -64,6 +64,7 @@ try{
 }finally{
  if($p -and !$p.HasExited){$p.Kill($true);[void]$p.WaitForExit(20000)}
 }
+$report
 $zipPath=Join-Path $out 'LocalAI-Qwen3.5-4B-Windows-x64.zip'
 $archive=[IO.Compression.ZipFile]::Open($zipPath,'Create')
 try{
@@ -95,8 +96,8 @@ try{
   $path=Join-Path $assets $name
   $dest=[IO.File]::Open($path,'CreateNew','Write','None')
   try{
-   while($dest.Length -lt 1536MB -and $source.Position -lt $source.Length){
-    $read=$source.Read($buffer,0,[int][Math]::Min($buffer.Length,1536MB-$dest.Length))
+   while($dest.Length -lt 1900MB -and $source.Position -lt $source.Length){
+    $read=$source.Read($buffer,0,[int][Math]::Min($buffer.Length,1900MB-$dest.Length))
     if(!$read){throw 'Unexpected end of ZIP'}
     $dest.Write($buffer,0,$read)
    }
